@@ -1,0 +1,33 @@
+name: Build APK from zip
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unzip the project
+        shell: bash
+        run: |
+          test -f jarvis-android.zip || { echo "jarvis-android.zip not found"; exit 1; }
+          mkdir project && unzip -q jarvis-android.zip -d project
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: android-actions/setup-android@v3
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: 8.7 }
+      - name: Build debug APK
+        working-directory: project
+        shell: bash
+        run: gradle assembleDebug --stacktrace 2>&1 | tee ../build.log
+      - uses: actions/upload-artifact@v4
+        with:
+          name: jarvis-debug-apk
+          path: project/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+      - name: Upload build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: build-log, path: build.log, if-no-files-found: ignore }
